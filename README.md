@@ -53,7 +53,7 @@ WebView2 → Corporate proxy (from Windows system settings) → Google
 
 ### Mode 3: Corporate network + Railway relay (cannot reach Google directly)
 
-Fill in the **Proxy Server** field with your Railway proxy address:
+Fill in the **Proxy Server** field with your Railway proxy address,and **the "user" can be set any character**:
 
 ```
 http://user:YOUR_TOKEN@your-app.up.railway.app
