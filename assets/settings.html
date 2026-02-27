@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Settings</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, "Segoe UI", sans-serif;
+    font-size: 14px;
+    background: #1e1e2e;
+    color: #cdd6f4;
+    padding: 24px;
+  }
+  h2 { font-size: 16px; font-weight: 600; margin-bottom: 20px; color: #cba6f7; }
+  .section { margin-bottom: 20px; }
+  .section label { display: block; margin-bottom: 6px; font-size: 12px; color: #a6adc8; text-transform: uppercase; letter-spacing: 0.05em; }
+  input[type="text"] {
+    width: 100%; padding: 8px 10px;
+    background: #313244; border: 1px solid #45475a;
+    border-radius: 6px; color: #cdd6f4; font-size: 13px;
+    outline: none;
+  }
+  input[type="text"]:focus { border-color: #cba6f7; }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row input[type="text"] { flex: 1; }
+  .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid #313244; }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-label { font-size: 13px; }
+  .toggle-desc { font-size: 11px; color: #6c7086; margin-top: 2px; }
+  /* Toggle switch */
+  .switch { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .slider {
+    position: absolute; inset: 0; background: #45475a;
+    border-radius: 22px; cursor: pointer; transition: background 0.2s;
+  }
+  .slider:before {
+    content: ""; position: absolute;
+    width: 16px; height: 16px; left: 3px; top: 3px;
+    background: #cdd6f4; border-radius: 50%; transition: transform 0.2s;
+  }
+  input:checked + .slider { background: #cba6f7; }
+  input:checked + .slider:before { transform: translateX(18px); }
+  .hotkey-display {
+    display: inline-block; padding: 4px 10px;
+    background: #313244; border: 1px solid #45475a;
+    border-radius: 5px; font-family: monospace; font-size: 13px;
+    color: #89b4fa; min-width: 80px; text-align: center;
+  }
+  .btn-row { display: flex; gap: 10px; margin-top: 24px; justify-content: flex-end; }
+  button {
+    padding: 8px 20px; border: none; border-radius: 6px;
+    font-size: 13px; cursor: pointer; font-weight: 500;
+  }
+  .btn-save { background: #cba6f7; color: #1e1e2e; }
+  .btn-save:hover { background: #b4befe; }
+  .btn-cancel { background: #313244; color: #cdd6f4; }
+  .btn-cancel:hover { background: #45475a; }
+  .status { font-size: 12px; color: #a6e3a1; margin-top: 8px; min-height: 18px; text-align: right; }
+</style>
+</head>
+<body>
+<h2>Gemini Next Desktop — Settings</h2>
+
+<div class="section">
+  <div class="toggle-row">
+    <div>
+      <div class="toggle-label">Always on Top</div>
+      <div class="toggle-desc">Keep window above all other windows</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="alwaysOnTop">
+      <span class="slider"></span>
+    </label>
+  </div>
+  <div class="toggle-row">
+    <div>
+      <div class="toggle-label">Launch at Login</div>
+      <div class="toggle-desc">Start automatically when Windows starts</div>
+    </div>
+    <label class="switch">
+      <input type="checkbox" id="launchAtLogin">
+      <span class="slider"></span>
+    </label>
+  </div>
+</div>
+
+<div class="section">
+  <label>Show / Hide Hotkey</label>
+  <div class="row">
+    <span class="hotkey-display" id="showHideDisplay">Ctrl+`</span>
+    <span style="font-size:11px;color:#6c7086">(editing hotkeys via UI coming soon — edit settings.json to change)</span>
+  </div>
+</div>
+
+<div class="section">
+  <label>New Chat Hotkey</label>
+  <div class="row">
+    <span class="hotkey-display" id="newChatDisplay">Ctrl+Shift+N</span>
+  </div>
+</div>
+
+<div class="section">
+  <label>User Agent</label>
+  <input type="text" id="userAgent" placeholder="Leave blank for default">
+</div>
+
+<div class="section">
+  <label>Proxy Server</label>
+  <input type="text" id="proxyUrl"
+    placeholder="http://user:token@your-app.railway.app:8080">
+  <div style="font-size:11px;color:#6c7086;margin-top:5px">
+    Leave blank for direct connection. Requires app restart to take effect.
+  </div>
+</div>
+
+<div class="btn-row">
+  <button class="btn-cancel" onclick="cancel()">Cancel</button>
+  <button class="btn-save" onclick="save()">Save</button>
+</div>
+<div class="status" id="status"></div>
+
+<script>
+  function init() {
+    var settings = window.__initialSettings || {};
+
+    document.getElementById('alwaysOnTop').checked = !!settings.always_on_top;
+    document.getElementById('launchAtLogin').checked = !!settings.launch_at_login;
+    document.getElementById('userAgent').value = settings.user_agent || '';
+    document.getElementById('proxyUrl').value = settings.proxy_url || '';
+
+    if (settings.show_hide_hotkey) {
+      document.getElementById('showHideDisplay').textContent = hotkeyLabel(settings.show_hide_hotkey);
+    }
+    if (settings.new_chat_hotkey) {
+      document.getElementById('newChatDisplay').textContent = hotkeyLabel(settings.new_chat_hotkey);
+    }
+  }
+
+  function hotkeyLabel(hk) {
+    var mods = [];
+    if (hk.modifiers & 1) mods.push('Ctrl');
+    if (hk.modifiers & 2) mods.push('Alt');
+    if (hk.modifiers & 4) mods.push('Shift');
+    if (hk.modifiers & 8) mods.push('Win');
+    var key = vkName(hk.vk_code);
+    return mods.concat([key]).join('+');
+  }
+
+  function vkName(vk) {
+    var map = {
+      0x30:'0',0x31:'1',0x32:'2',0x33:'3',0x34:'4',
+      0x35:'5',0x36:'6',0x37:'7',0x38:'8',0x39:'9',
+      0x41:'A',0x42:'B',0x43:'C',0x44:'D',0x45:'E',
+      0x46:'F',0x47:'G',0x48:'H',0x49:'I',0x4A:'J',
+      0x4B:'K',0x4C:'L',0x4D:'M',0x4E:'N',0x4F:'O',
+      0x50:'P',0x51:'Q',0x52:'R',0x53:'S',0x54:'T',
+      0x55:'U',0x56:'V',0x57:'W',0x58:'X',0x59:'Y',
+      0x5A:'Z',0xC0:'`',0xBD:'-',0xBB:'=',0xDB:'[',
+      0xDD:']',0xDC:'\\',0xBA:';',0xDE:"'",0xBC:',',
+      0xBE:'.',0xBF:'/',0x20:'Space',0x0D:'Enter',0x1B:'Esc'
+    };
+    return map[vk] || ('0x'+vk.toString(16).toUpperCase());
+  }
+
+  function save() {
+    var settings = window.__initialSettings || {};
+    var proxyVal = document.getElementById('proxyUrl').value.trim();
+    var updated = Object.assign({}, settings, {
+      always_on_top: document.getElementById('alwaysOnTop').checked,
+      launch_at_login: document.getElementById('launchAtLogin').checked,
+      user_agent: document.getElementById('userAgent').value || settings.user_agent,
+      proxy_url: proxyVal === '' ? null : proxyVal,
+    });
+    window.chrome.webview.postMessage(JSON.stringify({
+      type: 'settingsChanged',
+      settings: updated
+    }));
+    document.getElementById('status').textContent = 'Saved! Restart app to apply proxy changes.';
+    setTimeout(function() { document.getElementById('status').textContent = ''; }, 3000);
+  }
+
+  function cancel() {
+    window.close();
+  }
+
+  document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>
