@@ -1,8 +1,7 @@
 use tao::window::Window;
-use wry::{http::Request, ProxyConfig, ProxyEndpoint, WebViewBuilder};
+use wry::{ProxyConfig, ProxyEndpoint, WebViewBuilder};
 
-use crate::app::AppAction;
-use crate::ime::{FOCUS_INPUT_SCRIPT, IME_FIX_SCRIPT};
+use crate::ime::{FOCUS_INPUT_SCRIPT, IME_FIX_SCRIPT, STEALTH_SCRIPT};
 
 pub const GEMINI_URL: &str = "https://gemini.google.com/app";
 
@@ -12,15 +11,12 @@ pub fn build_main_webview(
     window: &Window,
     user_agent: &str,
     proxy_url: Option<&str>,
-    proxy: tao::event_loop::EventLoopProxy<AppAction>,
 ) -> wry::WebView {
     let mut builder = WebViewBuilder::new()
         .with_url(GEMINI_URL)
+        .with_initialization_script(STEALTH_SCRIPT)
         .with_initialization_script(IME_FIX_SCRIPT)
-        .with_user_agent(user_agent)
-        .with_ipc_handler(move |req: Request<String>| {
-            handle_ipc(req.body(), &proxy);
-        });
+        .with_user_agent(user_agent);
 
     if let Some(config) = proxy_url.filter(|s| !s.is_empty()).and_then(parse_proxy) {
         builder = builder.with_proxy_config(config);
@@ -63,48 +59,9 @@ fn parse_proxy(url: &str) -> Option<ProxyConfig> {
     }))
 }
 
-fn handle_ipc(msg: &str, proxy: &tao::event_loop::EventLoopProxy<AppAction>) {
-    // Messages arrive as JSON: { "type": "imeEnterFix" }
-    if let Ok(v) = serde_json::from_str::<serde_json::Value>(msg) {
-        match v.get("type").and_then(|t| t.as_str()) {
-            Some("imeEnterFix") => {
-                proxy.send_event(AppAction::ImeEnterFix).ok();
-            }
-            Some("settingsChanged") => {
-                if let Some(data) = v.get("settings") {
-                    if let Ok(settings) = serde_json::from_value(data.clone()) {
-                        proxy.send_event(AppAction::SettingsChanged(settings)).ok();
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-}
-
 /// Inject JS to focus the Gemini input field.
 pub fn focus_input(webview: &wry::WebView) {
     webview.evaluate_script(FOCUS_INPUT_SCRIPT).ok();
-}
-
-/// Send a synthetic Enter key via JS (used after IME fix delay).
-pub fn send_synthetic_enter(webview: &wry::WebView) {
-    let js = r#"
-    (function() {
-        var target = document.activeElement || document.body;
-        var down = new KeyboardEvent('keydown', {
-            key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-            bubbles: true, cancelable: true, isComposing: false
-        });
-        target.dispatchEvent(down);
-        var up = new KeyboardEvent('keyup', {
-            key: 'Enter', code: 'Enter', keyCode: 13, which: 13,
-            bubbles: true, cancelable: true, isComposing: false
-        });
-        target.dispatchEvent(up);
-    })();
-    "#;
-    webview.evaluate_script(js).ok();
 }
 
 /// Trigger new chat via JS click on Gemini's new-chat button.

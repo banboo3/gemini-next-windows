@@ -8,5 +8,4 @@ pub enum AppAction {
     OpenSettings,
     QuitApp,
     SettingsChanged(Settings),
-    ImeEnterFix,
 }

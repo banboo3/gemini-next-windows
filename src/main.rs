@@ -53,7 +53,6 @@ fn main() {
         &main_window,
         &current_settings.user_agent,
         webview_proxy.as_deref(),
-        proxy.clone(),
     );
 
     let _tray = tray::Tray::new(proxy.clone());
@@ -63,19 +62,11 @@ fn main() {
 
     let mut settings_window: Option<(tao::window::Window, wry::WebView)> = None;
     let mut last_toggle = Instant::now() - Duration::from_secs(1);
-    let mut ime_enter_pending: Option<Instant> = None;
 
     event_loop.run(move |event, event_loop_window_target, control_flow| {
         *control_flow = ControlFlow::Poll;
 
         hotkey_mgr.poll(&proxy);
-
-        if let Some(scheduled) = ime_enter_pending {
-            if scheduled.elapsed() >= Duration::from_millis(150) {
-                ime_enter_pending = None;
-                webview::send_synthetic_enter(&main_webview);
-            }
-        }
 
         match event {
             Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } => {
@@ -143,10 +134,6 @@ fn main() {
 
                     hotkey_mgr.register(&current_settings);
                     settings_window = None;
-                }
-
-                AppAction::ImeEnterFix => {
-                    ime_enter_pending = Some(Instant::now());
                 }
 
                 AppAction::QuitApp => {
