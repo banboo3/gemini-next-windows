@@ -26,17 +26,12 @@ pub const IME_FIX_SCRIPT: &str = r#"
 
 /// Hide WebView2 fingerprints so the page sees a standard Chrome browser.
 ///
-/// 1. Removes `window.chrome.webview` (WebView2-specific API)
-/// 2. Patches `navigator.userAgentData.brands` to drop Edge/WebView2 entries
-/// 3. Cleans `navigator.userAgent` of any "Edg/" suffix that WebView2 may inject
+/// 1. Patches `navigator.userAgentData.brands` to drop Edge/WebView2 entries
+/// 2. Cleans `navigator.userAgent` of any "Edg/" suffix that WebView2 may inject
+/// Note: We keep window.chrome.webview for download functionality
 pub const STEALTH_SCRIPT: &str = r#"
 (function() {
-    // 1. Remove WebView2-specific API
-    if (window.chrome && window.chrome.webview) {
-        delete window.chrome.webview;
-    }
-
-    // 2. Patch userAgentData brands in-place
+    // 1. Patch userAgentData brands in-place
     var uad = navigator.userAgentData;
     if (uad && uad.brands) {
         var filter = function(b) { return !/edge|webview/i.test(b.brand); };
@@ -54,7 +49,7 @@ pub const STEALTH_SCRIPT: &str = r#"
         };
     }
 
-    // 3. Clean userAgent string
+    // 2. Clean userAgent string
     var ua = navigator.userAgent;
     if (/Edg\//.test(ua)) {
         Object.defineProperty(navigator, 'userAgent', {

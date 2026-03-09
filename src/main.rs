@@ -19,9 +19,18 @@ use tao::{
     window::WindowBuilder,
 };
 
+const HOTKEY_POLL_INTERVAL: Duration = Duration::from_millis(50);
+
 use app::AppAction;
 
 fn main() {
+    // Initialize COM for file dialogs
+    #[cfg(windows)]
+    unsafe {
+        use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
+        CoInitializeEx(None, COINIT_APARTMENTTHREADED).ok();
+    }
+
     // Initialize rustls crypto provider (required before any TLS operations)
     rustls::crypto::ring::default_provider()
         .install_default()
@@ -62,11 +71,15 @@ fn main() {
 
     let mut settings_window: Option<(tao::window::Window, wry::WebView)> = None;
     let mut last_toggle = Instant::now() - Duration::from_secs(1);
+    let mut next_hotkey_poll = Instant::now();
 
     event_loop.run(move |event, event_loop_window_target, control_flow| {
-        *control_flow = ControlFlow::Poll;
-
-        hotkey_mgr.poll(&proxy);
+        let now = Instant::now();
+        if now >= next_hotkey_poll {
+            hotkey_mgr.poll(&proxy);
+            next_hotkey_poll = now + HOTKEY_POLL_INTERVAL;
+        }
+        *control_flow = ControlFlow::WaitUntil(next_hotkey_poll);
 
         match event {
             Event::WindowEvent { event: WindowEvent::CloseRequested, window_id, .. } => {

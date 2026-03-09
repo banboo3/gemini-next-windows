@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(cargo build:*)",
+      "Bash(cargo doc:*)",
+      "Bash(grep:*)",
+      "Bash(cargo search:*)",
+      "Bash(cargo check:*)",
+      "Bash(taskkill:*)"
+    ]
+  }
+}
